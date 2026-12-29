@@ -1,0 +1,71 @@
+diff --git a/node_modules/expo-web-browser/android/src/main/java/expo/modules/webbrowser/CustomTabsActivitiesHelper.kt b/node_modules/expo-web-browser/android/src/main/java/expo/modules/webbrowser/CustomTabsActivitiesHelper.kt
+index c1169b2..865f2fe 100644
+--- a/node_modules/expo-web-browser/android/src/main/java/expo/modules/webbrowser/CustomTabsActivitiesHelper.kt
++++ b/node_modules/expo-web-browser/android/src/main/java/expo/modules/webbrowser/CustomTabsActivitiesHelper.kt
+@@ -1,6 +1,7 @@
+ package expo.modules.webbrowser
+ 
+ import android.app.Activity
++import android.content.ActivityNotFoundException
+ import android.content.Intent
+ import android.content.pm.PackageManager
+ import android.content.pm.ResolveInfo
+@@ -93,6 +94,22 @@ internal class CustomTabsActivitiesHelper(
+     tabsIntent.launchUrl(currentActivity, url)
+   }
+ 
++  /**
++   * Launches the Custom Tab from the current activity without asking the package
++   * manager for a browser first, so a launch failure surfaces here instead of in
++   * BrowserProxyActivity.
++   *
++   * @throws NoMatchingActivityException when Android finds no browser for the intent
++   */
++  fun startCustomTabsWithoutResolving(tabsIntent: CustomTabsIntent) {
++    val url = tabsIntent.intent.data ?: throw NoUrlProvidedException()
++    try {
++      tabsIntent.launchUrl(currentActivity, url)
++    } catch (e: ActivityNotFoundException) {
++      throw NoMatchingActivityException()
++    }
++  }
++
+ // endregion
+ 
+ // region Private helpers
+diff --git a/node_modules/expo-web-browser/android/src/main/java/expo/modules/webbrowser/WebBrowserModule.kt b/node_modules/expo-web-browser/android/src/main/java/expo/modules/webbrowser/WebBrowserModule.kt
+index 11ac6b0..b9177c5 100644
+--- a/node_modules/expo-web-browser/android/src/main/java/expo/modules/webbrowser/WebBrowserModule.kt
++++ b/node_modules/expo-web-browser/android/src/main/java/expo/modules/webbrowser/WebBrowserModule.kt
+@@ -99,17 +99,22 @@ class WebBrowserModule : Module() {
+           }
+         }
+ 
+-        if (!customTabsResolver.canResolveIntent(tabsIntent)) {
+-          throw NoMatchingActivityException()
+-        }
+-
+-        if (options.browserPackage.isNullOrEmpty() && tabsIntent.intent.`package` == null) {
+-          customTabsResolver.getPreferredCustomTabsResolvingActivity(null)?.let {
+-            tabsIntent.intent.setPackage(it)
++        if (customTabsResolver.canResolveIntent(tabsIntent)) {
++          if (options.browserPackage.isNullOrEmpty() && tabsIntent.intent.`package` == null) {
++            customTabsResolver.getPreferredCustomTabsResolvingActivity(null)?.let {
++              tabsIntent.intent.setPackage(it)
++            }
+           }
+-        }
+ 
+-        customTabsResolver.startCustomTabs(tabsIntent, options)
++          customTabsResolver.startCustomTabs(tabsIntent, options)
++        } else {
++          // Android package visibility can hide every installed browser from
++          // queryIntentActivities while startActivity still reaches them (seen on
++          // Android 13 after a reboot: browsers were hidden from apps not updated
++          // since boot). Launch anyway, and report NoMatchingActivityException only
++          // when Android finds no browser.
++          customTabsResolver.startCustomTabsWithoutResolving(tabsIntent)
++        }
+         bundleOf("type" to "opened")
+       }
+ 

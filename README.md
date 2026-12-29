@@ -1,5 +1,17 @@
 # repro-58: expo-web-browser refuses to open a URL when no browser is visible to the app (Android)
 
+> **This branch applies the proposed fix** (patch-package + buildFromSource): `openAuthSessionAsync`
+> now opens a Chrome Custom Tab instead of failing with `ERR_NO_MATCHING_ACTIVITY`.
+>
+> - [`patches/expo-web-browser+58.1.0.patch`](patches/expo-web-browser+58.1.0.patch): when
+>   `canResolveIntent` is false, `openBrowserAsync` launches the Custom Tab anyway, and throws
+>   `NoMatchingActivityException` only when `startActivity` itself finds no activity
+>   (`ActivityNotFoundException`). `npm install` applies it through the `postinstall` script.
+> - `package.json` sets `expo.autolinking.android.buildFromSource: ["expo-web-browser"]`: Expo links
+>   expo-web-browser as a prebuilt AAR by default, which would ignore the patched sources.
+>
+> The unpatched repro is on [`main`](https://github.com/delphinebugner/repro-58/tree/main).
+
 Minimal Expo SDK 58 app (`expo` 58.1.x, `expo-web-browser` 58.1.0) reproducing an Android bug in `expo-web-browser`.
 
 ## The bug
