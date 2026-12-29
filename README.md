@@ -54,9 +54,3 @@ adb shell dumpsys package queries
 `com.delphinebugner.repro58` must not be listed as able to see `com.android.chrome`. If Chrome has ever
 launched the app (for example through the `myapp://` redirect), Android lets the app see Chrome from
 then on; reinstall the app to reset that.
-
-## Proposed fix
-
-The `proposed-fix` branch patches expo-web-browser with `patch-package`: when `canResolveIntent` is
-false, `openBrowserAsync` launches the Custom Tab anyway, and throws `NoMatchingActivityException` only
-when `startActivity` itself finds no activity (`ActivityNotFoundException`).
